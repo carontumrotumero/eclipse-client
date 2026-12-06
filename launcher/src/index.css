@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Teko", "Oswald", sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-eclipse-void: #07050a;
+  --color-eclipse-abyss: #0d0912;
+  --color-eclipse-surface: #15101e;
+  --color-eclipse-surface-2: #1d1627;
+  --color-eclipse-border: #2c2238;
+
+  --color-eclipse-orange: #ff8a3d;
+  --color-eclipse-amber: #ffb347;
+  --color-eclipse-rose: #ff3d7f;
+  --color-eclipse-magenta: #e525a0;
+  --color-eclipse-violet: #7c3aed;
+  --color-eclipse-purple: #4c1d95;
+
+  --shadow-glow-orange: 0 0 32px 0 rgba(255, 138, 61, 0.35);
+  --shadow-glow-rose: 0 0 32px 0 rgba(255, 61, 127, 0.35);
+}
+
+@layer base {
+  * {
+    @apply border-eclipse-border/60;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full w-full;
+  }
+
+  body {
+    @apply bg-eclipse-void text-zinc-100 font-sans antialiased overflow-hidden select-none;
+    background-image:
+      radial-gradient(ellipse 120% 80% at 20% -10%, rgba(255, 138, 61, 0.12), transparent 60%),
+      radial-gradient(ellipse 120% 80% at 100% 110%, rgba(229, 37, 160, 0.14), transparent 60%);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-eclipse-border rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-eclipse-rose/50;
+  }
+}
+
+@layer utilities {
+  .eclipse-gradient-text {
+    background: linear-gradient(90deg, #ffd59e 0%, #ff8a3d 30%, #ff3d7f 65%, #c026d3 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .eclipse-gradient-border {
+    position: relative;
+  }
+  .eclipse-gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255, 138, 61, 0.6), rgba(229, 37, 160, 0.5), rgba(124, 58, 237, 0.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .eclipse-glass {
+    @apply bg-eclipse-surface/70 backdrop-blur-xl border border-white/5;
+  }
+
+  .eclipse-noise::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}

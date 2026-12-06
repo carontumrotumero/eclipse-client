@@ -1,0 +1,159 @@
+use std::fs;
+use std::sync::Mutex;
+
+use serde::Deserialize;
+use tauri::{AppHandle, State};
+
+use crate::installer;
+use crate::java;
+use crate::models::{AppDirsDto, InstanceManifest, InstanceMeta, InstanceStatus, JavaInstallation};
+use crate::storage::{self, AppDirs};
+
+pub struct AppState {
+    pub dirs: Mutex<AppDirs>,
+}
+
+#[tauri::command]
+pub fn get_app_dirs(state: State<AppState>) -> AppDirsDto {
+    state.dirs.lock().unwrap().to_dto()
+}
+
+#[tauri::command]
+pub fn list_instances(state: State<AppState>) -> Result<Vec<InstanceMeta>, String> {
+    let dirs = state.dirs.lock().unwrap();
+    storage::load_instances(&dirs)
+}
+
+#[tauri::command]
+pub fn detect_java() -> Vec<JavaInstallation> {
+    java::detect_java_installations()
+}
+
+/// Fetches a manifest by URL. Instances with no `manifest_url` configured
+/// yet (no backend wired) fail loudly instead of pretending to install.
+async fn fetch_manifest(url: &str) -> Result<InstanceManifest, String> {
+    let resp = reqwest::get(url)
+        .await
+        .map_err(|e| format!("no se pudo contactar el servidor de manifiestos: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("el servidor respondio {} al pedir el manifiesto", resp.status()));
+    }
+    resp.json::<InstanceManifest>()
+        .await
+        .map_err(|e| format!("manifiesto invalido: {e}"))
+}
+
+#[tauri::command]
+pub async fn start_install(app: AppHandle, state: State<'_, AppState>, instance_id: String) -> Result<(), String> {
+    let dirs = state.dirs.lock().unwrap().clone();
+    let mut instances = storage::load_instances(&dirs)?;
+    let meta = instances
+        .iter_mut()
+        .find(|i| i.id == instance_id)
+        .ok_or_else(|| format!("instancia desconocida: {instance_id}"))?;
+
+    let manifest_url = meta
+        .manifest_url
+        .clone()
+        .ok_or_else(|| "esta instancia aun no tiene un manifiesto publicado".to_string())?;
+
+    meta.status = InstanceStatus::Installing;
+    storage::save_instances(&dirs, &instances)?;
+
+    let manifest = fetch_manifest(&manifest_url).await?;
+    let result = installer::install_instance(app, &dirs, &manifest).await;
+
+    let mut instances = storage::load_instances(&dirs)?;
+    if let Some(meta) = instances.iter_mut().find(|i| i.id == instance_id) {
+        meta.status = if result.is_ok() { InstanceStatus::UpToDate } else { InstanceStatus::Error };
+        meta.modpack_version = manifest.modpack_version.clone();
+    }
+    storage::save_instances(&dirs, &instances)?;
+
+    result
+}
+
+#[tauri::command]
+pub async fn start_repair(app: AppHandle, state: State<'_, AppState>, instance_id: String) -> Result<Vec<String>, String> {
+    let dirs = state.dirs.lock().unwrap().clone();
+    let instances = storage::load_instances(&dirs)?;
+    let meta = instances
+        .iter()
+        .find(|i| i.id == instance_id)
+        .ok_or_else(|| format!("instancia desconocida: {instance_id}"))?;
+
+    let manifest_url = meta
+        .manifest_url
+        .clone()
+        .ok_or_else(|| "esta instancia aun no tiene un manifiesto publicado".to_string())?;
+
+    let manifest = fetch_manifest(&manifest_url).await?;
+    let problems = installer::verify_instance(&dirs, &manifest);
+
+    if !problems.is_empty() {
+        installer::install_instance(app, &dirs, &manifest).await?;
+    }
+
+    Ok(problems)
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LaunchRequest {
+    pub instance_id: String,
+    pub java_path: String,
+}
+
+/// Launch reads a per-instance `launch.json` written by the installer once
+/// Minecraft/loader version resolution lands; until then it fails with a
+/// clear message rather than faking success.
+#[tauri::command]
+pub fn launch_instance(state: State<AppState>, req: LaunchRequest) -> Result<u32, String> {
+    let dirs = state.dirs.lock().unwrap();
+    let instance_dir = dirs.instance_dir(&req.instance_id);
+    let launch_cfg_path = instance_dir.join("launch.json");
+
+    if !launch_cfg_path.exists() {
+        return Err(
+            "falta la configuracion de lanzamiento (launch.json); instala o repara la instancia primero".into(),
+        );
+    }
+
+    #[derive(Deserialize)]
+    struct LaunchConfig {
+        main_class: String,
+        classpath: String,
+        memory_mb: u32,
+        jvm_args: Vec<String>,
+        game_args: Vec<String>,
+    }
+
+    let raw = fs::read_to_string(&launch_cfg_path).map_err(|e| e.to_string())?;
+    let cfg: LaunchConfig = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+
+    java::launch_instance(java::LaunchOptions {
+        java_path: &req.java_path,
+        working_dir: &instance_dir,
+        memory_mb: cfg.memory_mb,
+        main_class: &cfg.main_class,
+        classpath: &cfg.classpath,
+        jvm_args: &cfg.jvm_args,
+        game_args: &cfg.game_args,
+    })
+}
+
+#[tauri::command]
+pub fn clear_cache(state: State<AppState>) -> Result<(), String> {
+    let dirs = state.dirs.lock().unwrap();
+    if dirs.cache_dir.exists() {
+        fs::remove_dir_all(&dirs.cache_dir).map_err(|e| e.to_string())?;
+    }
+    fs::create_dir_all(&dirs.cache_dir).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn open_logs_dir(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let path = state.dirs.lock().unwrap().logs_dir.clone();
+    tauri_plugin_opener::open_path(path.display().to_string(), None::<String>).map_err(|e| e.to_string())?;
+    let _ = app;
+    Ok(())
+}

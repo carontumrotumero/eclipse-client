@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-eclipse-void: #07050a;
+  --color-eclipse-surface: #15101e;
+  --color-eclipse-surface-2: #1d1627;
+  --color-eclipse-border: #2c2238;
+  --color-eclipse-orange: #ff8a3d;
+  --color-eclipse-rose: #ff3d7f;
+  --color-eclipse-magenta: #e525a0;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-eclipse-void text-zinc-100 antialiased;
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-eclipse-border bg-eclipse-surface-2 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-eclipse-rose/60;
+  }
+}

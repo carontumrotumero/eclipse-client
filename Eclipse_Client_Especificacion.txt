@@ -1,0 +1,433 @@
+ECLIPSE STUDIO — ECLIPSE CLIENT
+DOCUMENTO DE REQUISITOS Y ESPECIFICACIÓN DEL LAUNCHER
+Versión del documento: 1.0
+Fecha: 6 de diciembre de 2026
+
+============================================================
+1. OBJETIVO GENERAL
+============================================================
+
+Desarrollar un launcher personalizado llamado ECLIPSE CLIENT para Eclipse Studio, con una interfaz moderna, temática y propia. Debe permitir administrar varias instancias de Minecraft, iniciar sus instalaciones, mostrar noticias y novedades, gestionar skins y ofrecer herramientas de administración desde un panel web.
+
+El launcher debe estar diseñado para Windows como plataforma principal. La arquitectura debe permitir evaluar compatibilidad con Linux en una etapa posterior, sin comprometer la estabilidad de la versión inicial.
+
+El diseño debe inspirarse en las dos imágenes de referencia adjuntas:
+- Referencia 1: estética oscura, futurista, con iluminación naranja, paneles redondeados y sidebar vertical.
+- Referencia 2: composición principal con imagen/fondo grande, logo de la instancia y una barra inferior de información y acciones.
+
+No copiar logos ni recursos de terceros. La identidad visual debe ser de Eclipse Studio.
+
+============================================================
+2. DISEÑO E INTERFAZ
+============================================================
+
+2.1. Estructura principal
+
+La ventana debe dividirse en:
+
+A) SIDEBAR IZQUIERDO
+Barra vertical fija, con iconos y acceso rápido a:
+- Inicio.
+- Skins.
+- Instancias.
+- Configuración.
+
+Puede incluir accesos a instancias favoritas o recientes debajo de los iconos principales. Debe permitir reconocer visualmente qué sección está seleccionada.
+
+B) PANEL PRINCIPAL
+La pantalla de inicio debe funcionar como un centro de novedades:
+- Noticias generales de Eclipse Studio.
+- Anuncios importantes.
+- Novedades de cada instancia.
+- Eventos, actualizaciones y mantenimientos.
+- Tarjetas o accesos directos a las instancias disponibles.
+
+Cada instancia debe poder tener sus propias noticias, imagen de fondo, logo, descripción y estado.
+
+C) BARRA INFERIOR DE INSTANCIA
+La información y los controles principales de la instancia deben estar en una barra inferior, siguiendo la composición de la segunda referencia.
+
+Debe mostrar:
+- Logo de la instancia.
+- Nombre de la instancia.
+- Versión de Minecraft.
+- Loader y versión (Fabric, Forge, etc.).
+- Versión del modpack.
+- Cantidad de mods, si está disponible.
+- Estado de la instalación: actualizado, actualización pendiente, descargando o error.
+- Tamaño aproximado de la descarga.
+- Espacio disponible en disco, si se puede consultar.
+- Botón principal: JUGAR, ACTUALIZAR, INSTALAR o REPARAR, según corresponda.
+- Progreso de descarga/actualización cuando exista una tarea activa.
+
+La barra inferior debe mantenerse clara y visible sin tapar las noticias ni el fondo.
+
+2.2. Fondos, vídeos y música
+
+- Permitir asignar una imagen de fondo distinta a cada instancia.
+- Permitir fondos animados o vídeos locales/remotos en formatos compatibles.
+- Permitir música ambiental para la pantalla de inicio o para una instancia.
+- Incluir controles para silenciar, pausar y reanudar.
+- Recordar la preferencia de volumen del usuario.
+- Incluir una opción para desactivar vídeos y música, especialmente para equipos de bajos recursos.
+- No reproducir audio automáticamente si el usuario lo ha desactivado.
+- Optimizar la reproducción para no consumir recursos innecesarios mientras se juega.
+
+Los recursos multimedia deben ser administrables desde el panel web y tener una alternativa estática cuando no puedan cargarse.
+
+============================================================
+3. GESTIÓN DE INSTANCIAS
+============================================================
+
+El launcher debe permitir administrar varias instancias independientes.
+
+Cada instancia debe tener:
+- ID único.
+- Nombre.
+- Descripción.
+- Logo.
+- Imagen o vídeo de fondo.
+- Noticias asociadas.
+- Versión de Minecraft.
+- Loader (Fabric, Forge u otro compatible).
+- Versión del modpack.
+- Manifiesto de archivos.
+- Lista de archivos y hashes esperados.
+- Parámetros de Java y memoria recomendada.
+- Estado de disponibilidad: activa, mantenimiento o suspendida.
+
+Funciones:
+- Instalar una instancia.
+- Actualizar una instancia.
+- Reparar archivos faltantes o modificados.
+- Iniciar el juego.
+- Consultar el progreso de descarga.
+- Mostrar errores de forma comprensible.
+- Permitir que el administrador publique una actualización sin tener que reemplazar manualmente todo el launcher.
+
+IMPORTANTE PARA ECLIPSE SAFIO:
+La configuración de cada instancia debe poder definir su propia versión de Minecraft, loader, Java requerido y modpack. No asumir que todas las instancias utilizan la misma versión.
+
+Para el entorno de producción actual de EclipseSafio 3, mantener compatibilidad con Minecraft Java 1.20.1, Forge 1.20.1 y Java 17. No introducir APIs o componentes de Minecraft 1.21+ en esa instancia.
+Las demás instancias deben poder declarar sus propios requisitos. Por ejemplo, una instancia Fabric 1.21.1 puede requerir Java 21.
+
+============================================================
+4. PANEL WEB DE ADMINISTRACIÓN
+============================================================
+
+Se solicita un panel web privado para administrar el contenido y las instancias del launcher sin tener que publicar una nueva versión del programa para cada cambio.
+
+El panel debe incluir:
+
+4.1. Resumen
+- Estado de las instancias.
+- Usuarios registrados.
+- Versiones publicadas.
+- Alertas recientes del EAC.
+- Errores de descargas o actualizaciones.
+- Actividad administrativa relevante.
+
+4.2. Administración de instancias
+- Crear, editar, activar, suspender y eliminar instancias.
+- Cambiar nombre, descripción, logo y fondo.
+- Publicar noticias para una instancia.
+- Configurar versión de Minecraft, loader y modpack.
+- Publicar manifiestos de actualización.
+- Consultar el estado de distribución de archivos.
+
+4.3. Noticias y anuncios
+- Crear, editar y eliminar noticias.
+- Publicar noticias globales o específicas de una instancia.
+- Añadir título, texto, imagen, fecha y enlace.
+- Definir si una noticia aparece destacada en el inicio.
+
+4.4. Gestión de archivos
+- Subir archivos desde el panel.
+- Permitir conexión SFTP para transferir archivos al servidor autorizado.
+- Permitir descomprimir archivos ZIP desde el panel.
+- Mostrar progreso, resultado y errores de las operaciones.
+- Permitir administrar archivos del modpack y recursos multimedia.
+
+Seguridad obligatoria:
+- El SFTP debe usar credenciales o claves seguras y permisos limitados.
+- No exponer credenciales SFTP en el launcher ni en el navegador.
+- Restringir las operaciones a directorios autorizados.
+- Validar los archivos ZIP antes de extraerlos.
+- Evitar rutas maliciosas dentro de ZIP (path traversal), sobrescrituras fuera del directorio permitido y archivos ejecutables inesperados.
+- Registrar quién subió, modificó o eliminó archivos.
+- No permitir que cualquier usuario del launcher acceda a funciones administrativas.
+
+4.5. Alertas del EAC
+El panel web debe incluir una sección llamada “EAC - Eclipse Anti-cheat”.
+Debe mostrar:
+- Usuario relacionado con la alerta.
+- Instancia.
+- Fecha y hora.
+- Tipo de detección.
+- Archivo o componente implicado, cuando corresponda.
+- Resultado: informativo, sospechoso, bloqueado o revisado.
+- Estado de revisión.
+- Información.
+- Notas del administrador.
+
+No mostrar contraseñas, tokens de acceso ni cosas innecesaria en los registros.
+
+============================================================
+5. EAC — ECLIPSE ANTI-CHEAT
+============================================================
+
+Nombre oficial: EAC (Eclipse Anti-cheat).
+
+Objetivo:
+Comprobar la integridad básica de la instalación y detectar modificaciones no autorizadas en las instancias de Eclipse Studio. Las alertas deben enviarse al panel web para que el equipo administrativo pueda revisarlas.
+
+5.1. Comprobaciones deseadas
+- Detectar mods que no estén incluidos en el manifiesto oficial de la instancia.
+- Detectar archivos modificados, faltantes o con hashes distintos a los publicados.
+- Detectar resource packs/texture packs no permitidos, cuando la instancia tenga esa restricción.
+- Detectar cambios en archivos de configuración que estén protegidos por la instancia.
+- Comprobar la versión del launcher y del manifiesto.
+- Registrar fallos de integridad y enviarlos al panel web.
+- Inyectar dlls
+- Permitir listas de archivos permitidos y archivos expresamente prohibidos por instancia.
+
+5.2. Funcionamiento de las alertas
+Cuando se produzca una detección:
+1. El EAC genera un evento con un identificador.
+2. Registra la instancia y la cuenta correspondiente.
+3. Envía la alerta al backend mediante una conexión segura.
+4. El panel web muestra la alerta en tiempo real o en la siguiente sincronización.
+5. Un administrador puede revisar el caso y marcarlo como revisado.
+
+Las alertas deben distinguir entre:
+- Archivo desconocido.
+- Archivo modificado.
+- Archivo faltante.
+- Resource pack no permitidos.
+- Error de comprobación.
+- Posible manipulación del cliente.
+
+5.3. Límites técnicos y criterio de seguridad
+El EAC debe prometer detectar absolutamente todos los mods, modificaciones o trampas. La detección del launcher debe considerarse una capa de integridad y telemetría, no una garantía absoluta.
+
+Para mejorar la seguridad:
+- Evitar falsos positivos: algunos mods legítimos pueden cambiar archivos o generar configuraciones.
+- Permitir excepciones por instancia y versiones autorizadas.
+- Informar al usuario de qué comprobaciones realiza el EAC.
+
+============================================================
+6. PROTECCIÓN Y ALMACENAMIENTO DE MODS
+============================================================
+
+Evitar que la carpeta de mods quede expuesta de forma evidente y reducir la modificación accidental de los archivos del modpack.
+
+Propuesta:
+- Guardar los archivos de cada instancia en un directorio propio de datos de aplicación de Eclipse Client.
+- Se puede utilizar una ruta dentro de AppData en Windows, organizada por usuario e instancia.
+- Separar archivos descargados, caché, configuraciones, logs y archivos temporales.
+- Evitar guardar los mods en la carpeta de instalación visible del launcher.
+- Permitir limpiar la caché sin borrar configuraciones o partidas del usuario.
+- Verificar los hashes de los archivos al instalar, actualizar y reparar.
+- Descargar los archivos desde el servidor/CDN oficial de Eclipse Studio.
+- Usar manifiestos firmados o autenticados para evitar aceptar actualizaciones falsas.
+- Mover la carpeta mods a cache.
+
+IMPORTANTE:
+
+Por tanto, el objetivo realista es dificultar la modificación casual, mantener los archivos fuera de una carpeta obvia y detectar alteraciones mediante manifiestos y hashes. No se debe presentar como protección inviolable ni como cifrado seguro.
+No utilizar técnicas que interfieran con el antivirus, oculten actividad del sistema o impidan al usuario administrar su propio equipo.
+
+============================================================
+7. CUENTAS Y AUTENTICACIÓN
+============================================================
+
+El launcher debe ofrecer dos modalidades:
+
+A) CUENTA PREMIUM
+- Inicio de sesión mediante el sistema oficial de autenticación de Microsoft/Minecraft.
+- Validar la propiedad del juego a través del flujo oficial.
+- No solicitar ni almacenar directamente la contraseña de Microsoft.
+- Gestionar tokens de forma segura y permitir cerrar sesión.
+
+B) CUENTA NO PREMIUM
+- Registro e inicio de sesión propios de Eclipse Studio.
+- Nombre de usuario y contraseña gestionados por el backend de Eclipse Studio.
+- Contraseñas almacenadas mediante hash seguro, nunca en texto plano.
+- Recuperación de cuenta mediante un procedimiento seguro.
+- Identidad claramente diferenciada de una cuenta premium.
+
+La modalidad no premium debe utilizarse únicamente en servidores configurados para aceptar ese tipo de autenticación. No debe presentarse como una cuenta oficial de Minecraft ni permitir suplantar la identidad de cuentas premium.
+
+El backend debe separar correctamente los identificadores de cuentas premium y no premium para evitar conflictos de nombres o UUID.
+
+============================================================
+8. SISTEMA DE SKINS
+============================================================
+
+Crear una sección “Skins” accesible desde el sidebar.
+
+Funciones:
+- Mostrar la skin actual del usuario.
+- Permitir subir una skin PNG compatible.
+- Mostrar una vista previa del personaje.
+- Permitir seleccionar entre skins guardadas.
+- Permitir cambiar o eliminar una skin propia.
+- Asociar la skin a la cuenta correspondiente.
+- Mantener las diferencias entre cuentas premium y no premium.
+
+Para cuentas premium, respetar el sistema oficial de perfiles y skins de Minecraft.
+Para cuentas no premium, implementar un sistema compatible con la infraestructura del servidor, si está disponible. El launcher por sí solo no puede garantizar que todos los servidores muestren una skin personalizada.
+
+Validar dimensiones, formato y contenido del archivo subido. Limitar el tamaño de archivo y evitar aceptar archivos que no sean imágenes válidas.
+
+============================================================
+9. GITHUB Y ACTUALIZACIONES
+============================================================
+
+Utilizar GitHub como parte del flujo de desarrollo y distribución.
+
+Requisitos:
+- Repositorio Git para el código fuente del launcher.
+- Control de versiones y ramas de desarrollo/producción.
+- Releases para distribuir versiones estables.
+- Changelog por versión.
+- Sistema de actualización automática del launcher.
+- Verificación de integridad de los archivos descargados.
+- Separar el código del launcher, el backend y los archivos pesados del modpack.
+
+Los modpacks, vídeos y archivos grandes pueden distribuirse desde un almacenamiento/CDN adecuado, utilizando GitHub Releases solo cuando sea conveniente.
+
+No depender de una licencia o cuenta de desarrollador de Apple. La primera versión debe poder compilarse y distribuirse para Windows sin necesitar una licencia de Apple. Si posteriormente se desarrolla una versión para macOS, revisar por separado sus requisitos de firma y distribución.
+
+Definir claramente la licencia del código del proyecto y comprobar las licencias de las librerías utilizadas. No asumir que todo el software de terceros puede redistribuirse sin condiciones.
+
+============================================================
+10. CONFIGURACIÓN DEL USUARIO
+============================================================
+
+La sección de configuración debe incluir:
+
+- Ruta de instalación y almacenamiento.
+- Memoria RAM asignada.
+- Argumentos de Java, si se habilitan para usuarios avanzados.
+- Selección de Java compatible o detección automática.
+- Resolución y modo de ventana, si es viable.
+- Volumen de música.
+- Activar/desactivar música.
+- Activar/desactivar vídeos de fondo.
+- Activar/desactivar animaciones para mejorar el rendimiento.
+- Idioma, si se implementa más de uno.
+- Limpiar caché.
+- Abrir carpeta de logs.
+- Reparar instalación.
+- Consultar versión del launcher.
+
+No permitir que una configuración global rompa los requisitos específicos de Java o Minecraft de una instancia.
+
+============================================================
+11. ARQUITECTURA RECOMENDADA
+============================================================
+
+Separar el proyecto en componentes:
+
+1. Launcher de escritorio:
+   Interfaz, autenticación, selección de instancias, descargas, actualizaciones e inicio de Minecraft.
+
+2. Backend/API:
+   Cuentas, sesiones, manifiestos, noticias, configuración de instancias, skins y recepción de alertas EAC.
+
+3. Panel web:
+   Administración de instancias, archivos, noticias, usuarios y alertas.
+
+4. Almacenamiento:
+   Archivos de instancias, mods, recursos multimedia, skins y copias necesarias.
+
+5. EAC:
+   Módulo de comprobación de integridad en el launcher y validaciones complementarias del lado del servidor.
+
+La comunicación entre launcher, panel y backend debe realizarse mediante HTTPS. Los endpoints administrativos deben exigir autenticación y permisos específicos.
+
+No incluir claves privadas, contraseñas de servidor, tokens administrativos ni credenciales SFTP dentro del ejecutable del launcher o del repositorio público.
+
+============================================================
+12. PRIORIDADES DE DESARROLLO
+============================================================
+
+FASE 1 — MVP (PRIMERA VERSIÓN FUNCIONAL)
+- Interfaz principal con sidebar.
+- Inicio con noticias.
+- Lista y selección de instancias.
+- Barra inferior con información y botón de jugar/actualizar.
+- Instalación, actualización y reparación mediante manifiestos.
+- Configuración básica de Java y RAM.
+- Integración con GitHub Releases para actualizar el launcher.
+- Cuentas propias no premium.
+
+FASE 2 — CUENTAS Y PERSONALIZACIÓN
+- Inicio de sesión premium mediante Microsoft.
+- Sistema de skins.
+- Fondos personalizados por instancia.
+- Música y controles multimedia.
+
+FASE 3 — PANEL WEB
+- Administración de instancias.
+- Publicación de noticias.
+- Subida de archivos.
+- SFTP y extracción segura de ZIP.
+- Gestión de usuarios y permisos.
+
+FASE 4 — EAC
+- Verificación de hashes y manifiestos.
+- Detección de archivos no autorizados.
+- Comprobación de resource packs según reglas de la instancia.
+- Envío de alertas al panel web.
+- Historial y revisión administrativa.
+
+FASE 5 — OPTIMIZACIÓN
+- Mejoras de rendimiento.
+- Compatibilidad con equipos de bajos recursos.
+- Pruebas de actualización y reparación.
+- Evaluación de soporte para Linux.
+- Pruebas de seguridad del backend y del panel.
+
+============================================================
+13. CRITERIOS DE ACEPTACIÓN
+============================================================
+
+El proyecto se considerará listo para una primera entrega cuando:
+
+- El launcher abra correctamente y muestre la identidad de Eclipse Studio.
+- El sidebar permita entrar a Inicio, Skins, Instancias y Configuración.
+- Inicio muestre novedades generales y noticias de las instancias.
+- La instancia seleccionada muestre su información en la barra inferior.
+- Se pueda instalar, actualizar, reparar e iniciar una instancia.
+- Cada instancia respete su propia versión de Minecraft, loader y Java.
+- El launcher pueda actualizarse sin reinstalación manual completa.
+- El panel web permita publicar noticias y administrar instancias.
+- El sistema registre y muestre alertas de integridad del EAC.
+- Las cuentas premium y no premium estén diferenciadas correctamente.
+- El sistema de skins funcione según el tipo de cuenta y el servidor.
+- La música y los vídeos puedan desactivarse.
+- Las operaciones de subida y extracción de archivos estén restringidas y registradas.
+
+============================================================
+14. NOTAS FINALES PARA EL DESARROLLADOR
+============================================================
+
+La prioridad es crear un launcher estable, rápido y visualmente cuidado. No es necesario implementar todas las funciones avanzadas en la primera entrega.
+
+Primero debe existir una base funcional de launcher e instancias. Después se pueden añadir el panel web, las cuentas, las skins y el EAC por fases.
+
+La apariencia debe acercarse a las referencias adjuntas:
+- Tema oscuro anaranjado.
+- Paneles redondeados.
+- Estética futurista de Eclipse Studio.
+- Fondo principal amplio.
+- Logo y nombre de la instancia destacados.
+- Barra inferior con la información y el botón principal.
+- Sidebar vertical con iconos.
+- Noticias y novedades en la pantalla de inicio.
+
+Nombre del producto: ECLIPSE CLIENT
+Anti-cheat: EAC — Eclipse Anti-cheat
+Comunidad/desarrollador: Eclipse Studio

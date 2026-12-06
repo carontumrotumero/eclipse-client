@@ -1,0 +1,26 @@
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust
+target/
+Cargo.lock.bak
+
+# Tauri generated
+launcher/src-tauri/gen/
+
+# Env / secrets
+.env
+.env.local
+backend/data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/

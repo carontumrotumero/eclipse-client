@@ -65,7 +65,23 @@ pub async fn prepare_instance(
         .map_err(|e| e.to_string())?;
 
     emit(app, instance_id, 0.0, 0, 0, "Resolviendo version de Minecraft");
-    let profile: ResolvedProfile = mojang::resolve_profile(&client, mc_version, loader).await?;
+
+    let forge_ctx = if matches!(loader.kind, crate::models::LoaderKind::Forge) {
+        let java = crate::java::detect_java_installations()
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                "se necesita una instalacion de Java para preparar una instancia Forge y no se encontro ninguna".to_string()
+            })?;
+        Some((dirs.cache_dir.clone(), java.path))
+    } else {
+        None
+    };
+    let forge_ref = forge_ctx
+        .as_ref()
+        .map(|(cache_dir, java_path)| mojang::ForgeContext { cache_dir, java_path });
+
+    let profile: ResolvedProfile = mojang::resolve_profile(&client, mc_version, loader, forge_ref).await?;
 
     let libraries_dir = dirs.cache_dir.join("libraries");
     let versions_dir = dirs.cache_dir.join("versions").join(mc_version);

@@ -38,9 +38,17 @@ Ya funcional de punta a punta:
   mismo esquema documentado pero no se pudo verificar en vivo en esta
   sesión porque `meta.fabricmc.net` no respondía desde esta red — revisar
   apenas se pruebe en una maquina real.
-  **Forge/NeoForge/Quilt: todavía no soportados** por el resolver (error
-  explícito, no se finge que funciona) — requieren ejecutar el instalador
-  oficial de cada loader, que queda pendiente.
+  **Forge**: soportado corriendo el instalador oficial en modo headless
+  (`java -jar forge-installer.jar --installClient <cache>`), apuntado a la
+  misma cache compartida de librerias/versiones — el instalador hace el
+  binpatching/merge real, nosotros solo leemos el `version.json` que deja y
+  reusamos el mismo pipeline de librerias/assets. Compila limpio pero **no
+  se pudo probar en vivo en esta sesión**: el entorno de esta sesión de
+  Claude Code bloquea ejecutar archivos descargados (asi sea el instalador
+  oficial de Forge), asi que falta validar `prepare_launch` con Forge en una
+  maquina real antes de confiar en el para producción.
+  **NeoForge/Quilt: todavía no soportados** (error explícito, no se finge
+  que funciona).
 - **Backend**: API REST con SQLite, cuentas no-premium (registro/login con
   Argon2 + JWT), instancias, noticias, manifiestos, y endpoints de EAC.
   Login premium (Microsoft/Mojang) queda **sin implementar a propósito**:
@@ -50,8 +58,9 @@ Ya funcional de punta a punta:
 
 ## Por hacer (ver `Eclipse_Client_Especificacion.txt` del owner para el detalle)
 
-- Soporte de Forge/NeoForge/Quilt en el resolver de versiones (hoy solo
-  vanilla y Fabric).
+- Probar el flujo de Forge en una maquina real (no se pudo ejecutar el
+  instalador en esta sesión por restricciones del entorno) y agregar
+  soporte de NeoForge/Quilt.
 - Conectar `manifest_url` de cada instancia del launcher al backend.
 - Login premium real (requiere app registrada en Azure/Microsoft).
 - Sistema de skins conectado a cuenta.

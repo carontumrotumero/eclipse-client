@@ -174,9 +174,10 @@ struct VersionJson {
     minecraft_arguments: Option<String>,
     #[serde(default)]
     libraries: Vec<LibraryEntry>,
-    #[serde(rename = "assetIndex")]
-    asset_index: AssetIndexRef,
-    downloads: DownloadsSection,
+    #[serde(default, rename = "assetIndex")]
+    asset_index: Option<AssetIndexRef>,
+    #[serde(default)]
+    downloads: Option<DownloadsSection>,
 }
 
 /// Everything needed to launch, with OS rules already applied and Fabric
@@ -313,10 +314,19 @@ async fn fetch_fabric_profile(
     fetch_json(client, &url).await
 }
 
+/// Context only Forge needs: a real `--installClient` run of the official
+/// installer, which has to write into the same shared cache that
+/// `resolve_libraries`/`ensure_file` already read from.
+pub struct ForgeContext<'a> {
+    pub cache_dir: &'a Path,
+    pub java_path: &'a str,
+}
+
 pub async fn resolve_profile(
     client: &reqwest::Client,
     mc_version: &str,
     loader: &Loader,
+    forge_ctx: Option<ForgeContext<'_>>,
 ) -> Result<ResolvedProfile, String> {
     let vanilla = fetch_version_json(client, mc_version).await?;
 
@@ -355,9 +365,15 @@ pub async fn resolve_profile(
 
             (main_class, fabric_game_args, vanilla_jvm_args(&vanilla), fabric_libs)
         }
+        LoaderKind::Forge => {
+            let ctx = forge_ctx.ok_or_else(|| {
+                "preparar una instancia Forge requiere Java instalado (para correr el instalador oficial)".to_string()
+            })?;
+            resolve_forge(client, &ctx, mc_version, &loader.version, &vanilla).await?
+        }
         ref other => {
             return Err(format!(
-                "loader no soportado todavia por el resolver: {other:?} (solo vanilla y fabric por ahora)"
+                "loader no soportado todavia por el resolver: {other:?} (solo vanilla, fabric y forge por ahora)"
             ))
         }
     };
@@ -365,15 +381,113 @@ pub async fn resolve_profile(
     let mut libraries = resolve_libraries(&vanilla.libraries);
     libraries.extend(resolve_libraries(&extra_libraries));
 
+    let client_jar = vanilla
+        .downloads
+        .as_ref()
+        .map(|d| d.client.clone())
+        .ok_or("la version vanilla no tiene downloads.client")?;
+    let asset_index = vanilla
+        .asset_index
+        .as_ref()
+        .ok_or("la version vanilla no tiene assetIndex")?;
+
     Ok(ResolvedProfile {
         main_class,
         game_args,
         jvm_args,
         libraries,
-        client_jar: vanilla.downloads.client.clone(),
-        asset_index_id: vanilla.asset_index.id.clone(),
-        asset_index_url: vanilla.asset_index.url.clone(),
+        client_jar,
+        asset_index_id: asset_index.id.clone(),
+        asset_index_url: asset_index.url.clone(),
     })
+}
+
+/// Shells out to the official Forge installer in headless mode
+/// (`--installClient`), pointed at our own shared cache so the jars it
+/// writes (patched client, install-time libraries, the merged
+/// `version.json`) land exactly where `resolve_libraries`/`ensure_file`
+/// expect them — meaning the rest of the pipeline needs no Forge-specific
+/// download or binpatch logic of its own; the official installer already
+/// did all of that.
+async fn resolve_forge(
+    client: &reqwest::Client,
+    ctx: &ForgeContext<'_>,
+    mc_version: &str,
+    forge_version: &str,
+    vanilla: &VersionJson,
+) -> Result<(String, Vec<String>, Vec<String>, Vec<LibraryEntry>), String> {
+    let combined = format!("{mc_version}-{forge_version}");
+    let installer_url = format!(
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/{combined}/forge-{combined}-installer.jar"
+    );
+    let installer_path = ctx.cache_dir.join("forge_installers").join(format!("{combined}-installer.jar"));
+    ensure_file(client, &installer_url, &installer_path, None).await?;
+
+    let versions_dir = ctx.cache_dir.join("versions");
+    std::fs::create_dir_all(&versions_dir).map_err(|e| e.to_string())?;
+    let before = list_version_dirs(&versions_dir)?;
+
+    let java_path = ctx.java_path.to_string();
+    let installer_path_owned = installer_path.clone();
+    let root = ctx.cache_dir.to_path_buf();
+
+    let output = tokio::task::spawn_blocking(move || {
+        std::process::Command::new(&java_path)
+            .arg("-jar")
+            .arg(&installer_path_owned)
+            .arg("--installClient")
+            .arg(&root)
+            .output()
+    })
+    .await
+    .map_err(|e| format!("no se pudo correr el instalador de Forge: {e}"))?
+    .map_err(|e| format!("no se pudo lanzar Java para el instalador de Forge: {e}"))?;
+
+    if !output.status.success() {
+        return Err(format!(
+            "el instalador de Forge termino con error (codigo {:?}):\n{}",
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+
+    let after = list_version_dirs(&versions_dir)?;
+    let new_id = after
+        .into_iter()
+        .find(|id| !before.contains(id) && id != mc_version)
+        .ok_or_else(|| {
+            format!(
+                "el instalador de Forge no genero una version nueva en {versions_dir:?} (salida: {})",
+                String::from_utf8_lossy(&output.stdout)
+            )
+        })?;
+
+    let json_path = versions_dir.join(&new_id).join(format!("{new_id}.json"));
+    let raw = std::fs::read_to_string(&json_path)
+        .map_err(|e| format!("no se encontro el version.json generado por Forge ({json_path:?}): {e}"))?;
+    let forge_json: VersionJson =
+        serde_json::from_str(&raw).map_err(|e| format!("version.json de Forge invalido: {e}"))?;
+
+    let game_args = if forge_json.arguments.is_some() || forge_json.minecraft_arguments.is_some() {
+        vanilla_game_args(&forge_json)
+    } else {
+        vanilla_game_args(vanilla)
+    };
+    let jvm_args = match &forge_json.arguments {
+        Some(a) if !a.jvm.is_empty() => vanilla_jvm_args(&forge_json),
+        _ => vanilla_jvm_args(vanilla),
+    };
+
+    Ok((forge_json.main_class.clone(), game_args, jvm_args, forge_json.libraries))
+}
+
+fn list_version_dirs(versions_dir: &Path) -> Result<std::collections::HashSet<String>, String> {
+    Ok(std::fs::read_dir(versions_dir)
+        .map_err(|e| format!("no se pudo leer {versions_dir:?}: {e}"))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect())
 }
 
 fn vanilla_game_args(v: &VersionJson) -> Vec<String> {

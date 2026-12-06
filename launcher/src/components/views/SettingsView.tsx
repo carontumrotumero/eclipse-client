@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { FolderOpen, Trash2, Wrench, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FolderOpen, Trash2, Info, Server, Check } from "lucide-react";
 import { useAppStore } from "../../lib/store";
+import { tauriApi } from "../../lib/tauri";
 import { Card } from "../ui/Card";
 import { Button } from "../ui/Button";
 
@@ -28,6 +30,32 @@ export function SettingsView() {
   const toggleVideos = useAppStore((s) => s.toggleVideos);
   const volume = useAppStore((s) => s.volume);
   const setVolume = useAppStore((s) => s.setVolume);
+  const loadInstances = useAppStore((s) => s.loadInstances);
+
+  const [backendUrl, setBackendUrl] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  useEffect(() => {
+    tauriApi.getSettings().then((s) => setBackendUrl(s.backend_url));
+  }, []);
+
+  async function saveBackendUrl() {
+    const current = await tauriApi.getSettings();
+    await tauriApi.updateSettings({ ...current, backend_url: backendUrl });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+    await loadInstances();
+  }
+
+  async function handleClearCache() {
+    setClearing(true);
+    try {
+      await tauriApi.clearCache();
+    } finally {
+      setClearing(false);
+    }
+  }
 
   return (
     <div className="h-full overflow-y-auto px-8 py-8">
@@ -36,6 +64,25 @@ export function SettingsView() {
       </h1>
 
       <div className="grid max-w-3xl gap-5">
+        <Card className="p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-display text-lg tracking-wide text-white">
+            <Server size={16} /> Servidor
+          </h2>
+          <Row label="URL del backend de Eclipse Studio">
+            <div className="flex items-center gap-2">
+              <input
+                value={backendUrl}
+                onChange={(e) => setBackendUrl(e.target.value)}
+                placeholder="http://localhost:8787"
+                className="w-64 rounded-lg border border-eclipse-border bg-eclipse-surface-2 px-3 py-1.5 text-sm text-zinc-100 outline-none focus:border-eclipse-rose/60"
+              />
+              <Button size="sm" variant="secondary" onClick={saveBackendUrl}>
+                {saved ? <Check size={14} /> : "Guardar"}
+              </Button>
+            </div>
+          </Row>
+        </Card>
+
         <Card className="p-6">
           <h2 className="mb-4 font-display text-lg tracking-wide text-white">Rendimiento</h2>
           <div className="space-y-4">
@@ -84,14 +131,11 @@ export function SettingsView() {
         <Card className="p-6">
           <h2 className="mb-4 font-display text-lg tracking-wide text-white">Mantenimiento</h2>
           <div className="flex flex-wrap gap-3">
-            <Button variant="secondary">
+            <Button variant="secondary" onClick={() => tauriApi.openLogsDir()}>
               <FolderOpen size={16} /> Carpeta de logs
             </Button>
-            <Button variant="secondary">
-              <Trash2 size={16} /> Limpiar cache
-            </Button>
-            <Button variant="outline">
-              <Wrench size={16} /> Reparar instalacion
+            <Button variant="secondary" onClick={handleClearCache} disabled={clearing}>
+              <Trash2 size={16} /> {clearing ? "Limpiando..." : "Limpiar cache"}
             </Button>
           </div>
         </Card>

@@ -63,3 +63,8 @@ export interface DownloadTask {
   speedBytesPerSec?: number;
   message?: string;
 }
+
+export interface JavaInstallation {
+  path: string;
+  version?: string;
+}

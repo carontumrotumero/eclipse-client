@@ -57,6 +57,7 @@ pub fn decode_token(token: &str, secret: &str) -> Result<Claims, AppError> {
 /// Extractor that requires a valid bearer token with the `admin` role,
 /// gating the admin-panel endpoints (spec section 4: "exigir autenticacion
 /// y permisos especificos").
+#[allow(dead_code)]
 pub struct AdminClaims(pub Claims);
 
 impl FromRequestParts<AppState> for AdminClaims {

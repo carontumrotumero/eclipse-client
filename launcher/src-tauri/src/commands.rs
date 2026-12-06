@@ -4,9 +4,11 @@ use std::sync::Mutex;
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 
+use crate::backend_client;
 use crate::installer;
 use crate::java;
 use crate::models::{AppDirsDto, InstanceManifest, InstanceMeta, InstanceStatus, JavaInstallation};
+use crate::settings::{self, Settings};
 use crate::storage::{self, AppDirs};
 
 pub struct AppState {
@@ -27,6 +29,40 @@ pub fn list_instances(state: State<AppState>) -> Result<Vec<InstanceMeta>, Strin
 #[tauri::command]
 pub fn detect_java() -> Vec<JavaInstallation> {
     java::detect_java_installations()
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<AppState>) -> Settings {
+    settings::load(&state.dirs.lock().unwrap())
+}
+
+#[tauri::command]
+pub fn update_settings(state: State<AppState>, settings: Settings) -> Result<Settings, String> {
+    let dirs = state.dirs.lock().unwrap();
+    settings::save(&dirs, &settings)?;
+    Ok(settings)
+}
+
+/// Refreshes the local instance list from the backend (names, versions,
+/// availability, whether a manifest is published) and persists the merge.
+/// Install-lifecycle state (`status`) for instances already known locally
+/// is preserved; see `backend_client::merge`.
+#[tauri::command]
+pub async fn sync_instances(state: State<'_, AppState>) -> Result<Vec<InstanceMeta>, String> {
+    let dirs = state.dirs.lock().unwrap().clone();
+    let backend_url = settings::load(&dirs).backend_url;
+
+    let client = reqwest::Client::builder()
+        .user_agent("EclipseClient/0.1")
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let local = storage::load_instances(&dirs)?;
+    let fetched = backend_client::fetch_instances(&client, &backend_url).await?;
+    let merged = backend_client::merge(&local, &backend_url, fetched);
+    storage::save_instances(&dirs, &merged)?;
+    Ok(merged)
 }
 
 /// Fetches a manifest by URL. Instances with no `manifest_url` configured

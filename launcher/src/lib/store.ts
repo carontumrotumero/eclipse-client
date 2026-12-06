@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { Instance, DownloadTask } from "./types";
-import { mockInstances } from "./mockData";
+import { tauriApi } from "./tauri";
 
 export type NavSection = "home" | "skins" | "instances" | "settings";
 
@@ -9,6 +9,10 @@ interface AppState {
   setNav: (nav: NavSection) => void;
 
   instances: Instance[];
+  instancesLoading: boolean;
+  instancesError: string | null;
+  loadInstances: () => Promise<void>;
+
   selectedInstanceId: string | null;
   selectInstance: (id: string) => void;
   selectedInstance: () => Instance | undefined;
@@ -28,8 +32,34 @@ export const useAppStore = create<AppState>((set, get) => ({
   nav: "home",
   setNav: (nav) => set({ nav }),
 
-  instances: mockInstances,
-  selectedInstanceId: mockInstances[0]?.id ?? null,
+  instances: [],
+  instancesLoading: false,
+  instancesError: null,
+  loadInstances: async () => {
+    set({ instancesLoading: true, instancesError: null });
+    try {
+      const instances = await tauriApi.syncInstances();
+      set((s) => ({
+        instances,
+        instancesLoading: false,
+        selectedInstanceId: s.selectedInstanceId ?? instances[0]?.id ?? null,
+      }));
+    } catch (syncError) {
+      try {
+        const instances = await tauriApi.listInstances();
+        set((s) => ({
+          instances,
+          instancesLoading: false,
+          instancesError: `Sin conexion al backend, mostrando copia local. (${syncError})`,
+          selectedInstanceId: s.selectedInstanceId ?? instances[0]?.id ?? null,
+        }));
+      } catch (localError) {
+        set({ instancesLoading: false, instancesError: String(localError) });
+      }
+    }
+  },
+
+  selectedInstanceId: null,
   selectInstance: (id) => set({ selectedInstanceId: id }),
   selectedInstance: () => get().instances.find((i) => i.id === get().selectedInstanceId),
 

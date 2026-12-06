@@ -1,3 +1,4 @@
+mod backend_client;
 mod commands;
 mod installer;
 pub mod mojang;
@@ -5,6 +6,7 @@ mod prepare;
 mod java;
 pub mod models;
 mod seed;
+mod settings;
 mod storage;
 
 use std::sync::Mutex;
@@ -36,6 +38,9 @@ pub fn run() {
             commands::clear_cache,
             commands::open_logs_dir,
             commands::prepare_launch,
+            commands::get_settings,
+            commands::update_settings,
+            commands::sync_instances,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Download, Wrench, RefreshCcw, HardDrive, Boxes } from "lucide-react";
+import { Play, Download, Wrench, RefreshCcw, HardDrive, Boxes, Loader2 } from "lucide-react";
 import { useAppStore } from "../../lib/store";
+import { tauriApi } from "../../lib/tauri";
 import { Button } from "../ui/Button";
 import { Progress } from "../ui/Progress";
 import { Badge } from "../ui/Badge";
@@ -107,17 +109,80 @@ export function InstanceBar({ instance }: { instance: Instance | undefined }) {
 
 function ActionButton({ instance }: { instance: Instance }) {
   const { label, icon: Icon } = actionFor(instance.status);
-  const disabled = instance.status === "suspended" || instance.status === "maintenance";
+  const unavailable = instance.status === "suspended" || instance.status === "maintenance";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const loadInstances = useAppStore((s) => s.loadInstances);
+
+  async function runInstall() {
+    setBusy(true);
+    setError(null);
+    try {
+      await tauriApi.startInstall(instance.id);
+      await tauriApi.prepareLaunch(instance.id);
+      await loadInstances();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runRepair() {
+    setBusy(true);
+    setError(null);
+    try {
+      await tauriApi.startRepair(instance.id);
+      await tauriApi.prepareLaunch(instance.id);
+      await loadInstances();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runPlay() {
+    setBusy(true);
+    setError(null);
+    try {
+      const javaInstalls = await tauriApi.detectJava();
+      const java = javaInstalls[0];
+      if (!java) {
+        throw new Error("No se encontro una instalacion de Java. Configurala en Configuracion.");
+      }
+      await tauriApi.launchInstance(instance.id, java.path);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleClick() {
+    if (unavailable || busy) return;
+    if (instance.status === "not_installed" || instance.status === "update_available") {
+      runInstall();
+    } else if (instance.status === "error") {
+      runRepair();
+    } else {
+      runPlay();
+    }
+  }
 
   return (
-    <Button
-      size="lg"
-      variant={disabled ? "secondary" : "primary"}
-      disabled={disabled}
-      className="font-display shrink-0 tracking-widest"
-    >
-      <Icon size={18} />
-      {label}
-    </Button>
+    <div className="flex flex-col items-end gap-1">
+      <Button
+        size="lg"
+        variant={unavailable ? "secondary" : "primary"}
+        disabled={unavailable || busy}
+        onClick={handleClick}
+        className="font-display shrink-0 tracking-widest"
+      >
+        {busy ? <Loader2 size={18} className="animate-spin" /> : <Icon size={18} />}
+        {busy ? "..." : label}
+      </Button>
+      {error && <span className="max-w-[220px] truncate text-[11px] text-red-400">{error}</span>}
+    </div>
   );
 }

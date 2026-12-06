@@ -1,7 +1,9 @@
 mod commands;
 mod installer;
+pub mod mojang;
+mod prepare;
 mod java;
-mod models;
+pub mod models;
 mod seed;
 mod storage;
 
@@ -33,6 +35,7 @@ pub fn run() {
             commands::launch_instance,
             commands::clear_cache,
             commands::open_logs_dir,
+            commands::prepare_launch,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

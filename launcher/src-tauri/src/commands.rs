@@ -101,11 +101,37 @@ pub async fn start_repair(app: AppHandle, state: State<'_, AppState>, instance_i
 pub struct LaunchRequest {
     pub instance_id: String,
     pub java_path: String,
+    /// Non-premium (offline) username to play as; ignored once premium
+    /// accounts are wired in. Defaults to "Jugador" if empty.
+    pub username: Option<String>,
 }
 
-/// Launch reads a per-instance `launch.json` written by the installer once
-/// Minecraft/loader version resolution lands; until then it fails with a
-/// clear message rather than faking success.
+/// Downloads/verifies everything the resolved Minecraft+loader version
+/// needs and writes the instance's `launch.json`. Must run at least once
+/// (and again after an update) before `launch_instance` can succeed.
+#[tauri::command]
+pub async fn prepare_launch(app: AppHandle, state: State<'_, AppState>, instance_id: String) -> Result<(), String> {
+    let dirs = state.dirs.lock().unwrap().clone();
+    let instances = storage::load_instances(&dirs)?;
+    let meta = instances
+        .iter()
+        .find(|i| i.id == instance_id)
+        .ok_or_else(|| format!("instancia desconocida: {instance_id}"))?;
+
+    crate::prepare::prepare_instance(
+        &app,
+        &dirs,
+        &instance_id,
+        &meta.minecraft_version,
+        &meta.loader,
+        meta.recommended_memory_mb,
+    )
+    .await
+}
+
+/// Launch reads the per-instance `launch.json` written by `prepare_launch`;
+/// until that has run it fails with a clear message rather than faking
+/// success.
 #[tauri::command]
 pub fn launch_instance(state: State<AppState>, req: LaunchRequest) -> Result<u32, String> {
     let dirs = state.dirs.lock().unwrap();
@@ -114,30 +140,52 @@ pub fn launch_instance(state: State<AppState>, req: LaunchRequest) -> Result<u32
 
     if !launch_cfg_path.exists() {
         return Err(
-            "falta la configuracion de lanzamiento (launch.json); instala o repara la instancia primero".into(),
+            "esta instancia todavia no esta lista para jugar: ejecuta prepare_launch (instalar/actualizar) primero".into(),
         );
     }
 
-    #[derive(Deserialize)]
-    struct LaunchConfig {
-        main_class: String,
-        classpath: String,
-        memory_mb: u32,
-        jvm_args: Vec<String>,
-        game_args: Vec<String>,
-    }
-
     let raw = fs::read_to_string(&launch_cfg_path).map_err(|e| e.to_string())?;
-    let cfg: LaunchConfig = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+    let cfg: crate::prepare::LaunchConfig = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+
+    fs::create_dir_all(&instance_dir).map_err(|e| e.to_string())?;
+
+    let username = req.username.filter(|u| !u.trim().is_empty()).unwrap_or_else(|| "Jugador".to_string());
+    let uuid = crate::mojang::offline_uuid(&username);
+    let classpath = cfg.classpath.join(crate::mojang::classpath_separator());
+
+    let substitute = |token: &str| -> String {
+        match token {
+            "${auth_player_name}" => username.clone(),
+            "${auth_uuid}" => uuid.clone(),
+            "${auth_access_token}" => "0".to_string(),
+            "${auth_xuid}" => "0".to_string(),
+            "${user_type}" => "legacy".to_string(),
+            "${version_name}" => cfg.mc_version.clone(),
+            "${version_type}" => "release".to_string(),
+            "${game_directory}" => instance_dir.display().to_string(),
+            "${assets_root}" => cfg.assets_dir.clone(),
+            "${game_assets}" => cfg.assets_dir.clone(),
+            "${assets_index_name}" => cfg.asset_index_id.clone(),
+            "${natives_directory}" => cfg.natives_dir.clone(),
+            "${launcher_name}" => "EclipseClient".to_string(),
+            "${launcher_version}" => env!("CARGO_PKG_VERSION").to_string(),
+            "${classpath}" => classpath.clone(),
+            "${clientid}" => "-".to_string(),
+            other => other.to_string(),
+        }
+    };
+
+    let jvm_args: Vec<String> = cfg.jvm_args_template.iter().map(|a| substitute(a)).collect();
+    let game_args: Vec<String> = cfg.game_args_template.iter().map(|a| substitute(a)).collect();
 
     java::launch_instance(java::LaunchOptions {
         java_path: &req.java_path,
         working_dir: &instance_dir,
         memory_mb: cfg.memory_mb,
         main_class: &cfg.main_class,
-        classpath: &cfg.classpath,
-        jvm_args: &cfg.jvm_args,
-        game_args: &cfg.game_args,
+        classpath: &classpath,
+        jvm_args: &jvm_args,
+        game_args: &game_args,
     })
 }
 

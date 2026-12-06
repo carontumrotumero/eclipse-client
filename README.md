@@ -25,6 +25,22 @@ Ya funcional de punta a punta:
   reintentos, detección de Java multiplataforma y lanzamiento de proceso
   detached. Datos de instancias se leen de `instances.json` local (seed
   incluido) — falta conectarlo al backend (`manifest_url` por instancia).
+  **Resolución real de versión** (`prepare_launch`): dado `minecraft_version`
+  + `loader` de una instancia, resuelve el perfil oficial de Mojang
+  (manifiesto → version json, con reglas de SO aplicadas) y lo fusiona con
+  el perfil de Fabric cuando corresponde, descarga client jar + librerías +
+  assets a una cache compartida por versión, y escribe `launch.json` con
+  clases/classpath/argumentos ya resueltos. `launch_instance` sustituye los
+  placeholders (`${auth_player_name}`, `${classpath}`, etc.) con una cuenta
+  offline/no-premium y lanza el proceso real de Java.
+  Verificado en vivo contra la API real de Mojang (1.21.1 vanilla: manifest
+  → version json → descarga de `client.jar` real). La ruta Fabric sigue el
+  mismo esquema documentado pero no se pudo verificar en vivo en esta
+  sesión porque `meta.fabricmc.net` no respondía desde esta red — revisar
+  apenas se pruebe en una maquina real.
+  **Forge/NeoForge/Quilt: todavía no soportados** por el resolver (error
+  explícito, no se finge que funciona) — requieren ejecutar el instalador
+  oficial de cada loader, que queda pendiente.
 - **Backend**: API REST con SQLite, cuentas no-premium (registro/login con
   Argon2 + JWT), instancias, noticias, manifiestos, y endpoints de EAC.
   Login premium (Microsoft/Mojang) queda **sin implementar a propósito**:
@@ -34,9 +50,8 @@ Ya funcional de punta a punta:
 
 ## Por hacer (ver `Eclipse_Client_Especificacion.txt` del owner para el detalle)
 
-- Resolución real de versión de Minecraft/loader y generación de
-  `launch.json` por instancia (hoy el lanzamiento requiere que ese archivo
-  ya exista).
+- Soporte de Forge/NeoForge/Quilt en el resolver de versiones (hoy solo
+  vanilla y Fabric).
 - Conectar `manifest_url` de cada instancia del launcher al backend.
 - Login premium real (requiere app registrada en Azure/Microsoft).
 - Sistema de skins conectado a cuenta.

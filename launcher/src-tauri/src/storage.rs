@@ -47,12 +47,14 @@ impl AppDirs {
         self.data_dir.join(instance_id)
     }
 
+    #[allow(dead_code)]
     pub fn instance_cache_dir(&self, instance_id: &str) -> PathBuf {
         self.cache_dir.join(instance_id)
     }
 
     /// Mods are kept inside the cache area (not the obvious install folder),
     /// matching "mover la carpeta mods a cache" from the spec.
+    #[allow(dead_code)]
     pub fn instance_mods_dir(&self, instance_id: &str) -> PathBuf {
         self.instance_cache_dir(instance_id).join("mods")
     }
